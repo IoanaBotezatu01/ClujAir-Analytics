@@ -1,0 +1,155 @@
+{
+  "measurements": {
+    "accepted": 10,
+    "by_metric": {
+      "co2": 1,
+      "humidity": 1,
+      "noise_dba": 1,
+      "pm10": 2,
+      "pm25": 1,
+      "pressure": 1,
+      "temperature": 1
+    },
+    "conflicting_duplicates": 1,
+    "duplicates": 2,
+    "quality_flags": {
+      "out_of_range": 1,
+      "unknown_metric": 1
+    },
+    "rejected": 5,
+    "sensors_missing_from_catalogue": [
+      "sensor-ghost"
+    ],
+    "sensors_reporting": 4,
+    "time_range": {
+      "max": "2026-12-12T01:00:00Z",
+      "min": "2026-12-11T18:00:00Z"
+    },
+    "total": 15,
+    "unique": 8,
+    "unknown_metrics": [
+      "co2"
+    ]
+  },
+  "rejected_records": [
+    {
+      "detail": "invalid",
+      "reason": "invalid_position",
+      "record": {
+        "position": "invalid",
+        "sensorId": "sensor-a",
+        "stamp": "2026-12-12T04:00:00+02:00",
+        "type": "pm25",
+        "value": "12"
+      },
+      "source": "measurements"
+    },
+    {
+      "detail": "2026-12-12T05:00:00",
+      "reason": "invalid_timestamp",
+      "record": {
+        "position": "46.7376,23.4928",
+        "sensorId": "sensor-a",
+        "stamp": "2026-12-12T05:00:00",
+        "type": "pm25",
+        "value": "12"
+      },
+      "source": "measurements"
+    },
+    {
+      "detail": "not-a-timestamp",
+      "reason": "invalid_timestamp",
+      "record": {
+        "position": "46.7376,23.4928",
+        "sensorId": "sensor-a",
+        "stamp": "not-a-timestamp",
+        "type": "pm25",
+        "value": "12"
+      },
+      "source": "measurements"
+    },
+    {
+      "detail": "not-a-number",
+      "reason": "invalid_value",
+      "record": {
+        "position": "46.7376,23.4928",
+        "sensorId": "sensor-a",
+        "stamp": "2026-12-12T06:00:00+02:00",
+        "type": "pm25",
+        "value": "not-a-number"
+      },
+      "source": "measurements"
+    },
+    {
+      "detail": "type",
+      "reason": "missing_field",
+      "record": {
+        "position": "46.7376,23.4928",
+        "sensorId": "sensor-a",
+        "stamp": "2026-12-12T07:00:00+02:00",
+        "value": "12"
+      },
+      "source": "measurements"
+    },
+    {
+      "detail": "not-a-position",
+      "reason": "invalid_position",
+      "record": {
+        "comments": "",
+        "description": "Rejected fixture",
+        "position": "not-a-position",
+        "sensorId": "sensor-invalid-position",
+        "status": "ACTIVE",
+        "type": "3"
+      },
+      "source": "sensors"
+    },
+    {
+      "detail": "sensorId",
+      "reason": "missing_field",
+      "record": {
+        "comments": "",
+        "description": "Missing sensorId fixture",
+        "position": "46.77,23.62",
+        "status": "ACTIVE",
+        "type": "3"
+      },
+      "source": "sensors"
+    }
+  ],
+  "sensors": {
+    "accepted": 3,
+    "by_status": {
+      "ACTIVE": 2,
+      "NOT_CLAIMED": 1
+    },
+    "by_type": {
+      "20004": 1,
+      "20005": 1,
+      "3": 1
+    },
+    "duplicate_ids": 0,
+    "rejected": 2,
+    "total": 5,
+    "unknown_types": [
+      "20005"
+    ]
+  },
+  "weather": {
+    "accepted": 2,
+    "duplicates": 0,
+    "missing_values": {
+      "precipitation_mm": 0,
+      "relative_humidity_pct": 0,
+      "temperature_c": 0,
+      "wind_direction_deg": 0,
+      "wind_speed_kmh": 0
+    },
+    "rejected": 0,
+    "time_range": {
+      "max": "2026-11-13T23:00:00Z",
+      "min": "2026-11-13T22:00:00Z"
+    },
+    "total": 2
+  }
+}

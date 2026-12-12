@@ -1,0 +1,271 @@
+name: clujair
+
+services:
+  minio:
+    image: ${MINIO_IMAGE:-clujair/minio:RELEASE.2025-04-22T22-12-26Z}
+    build:
+      context: .
+      dockerfile: docker/minio.Dockerfile
+      args:
+        MINIO_VERSION: RELEASE.2025-04-22T22-12-26Z
+    profiles: [infra, batch, streaming, apps]
+    command: server /data --console-address ":9001"
+    # Docker Desktop creates named volumes owned by root. Run the local-only
+    # service as root so MinIO can initialize /data on Windows and Linux hosts.
+    user: "0:0"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-clujair}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-clujair-local-secret}
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: [CMD, curl, -f, http://localhost:9000/minio/health/live]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+    restart: unless-stopped
+    networks: [clujair]
+
+  minio-init:
+    build:
+      context: .
+      dockerfile: docker/infra-tools.Dockerfile
+    profiles: [infra, batch, streaming]
+    command: [/opt/clujair/infra/init_minio.py]
+    environment: &minio-environment
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-clujair}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-clujair-local-secret}
+      MINIO_BUCKET: ${MINIO_BUCKET:-clujair-data}
+    depends_on:
+      minio:
+        condition: service_healthy
+    restart: "no"
+    networks: [clujair]
+
+  kafka:
+    image: ${KAFKA_IMAGE:-apache/kafka:3.9.1}
+    profiles: [infra, streaming]
+    environment:
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://:29092,CONTROLLER://:29093,EXTERNAL://:9092
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:29092,EXTERNAL://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:29093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_NUM_PARTITIONS: 3
+      KAFKA_LOG_RETENTION_HOURS: 24
+    ports:
+      - "9092:9092"
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:29092 --list >/dev/null 2>&1
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+    restart: unless-stopped
+    networks: [clujair]
+
+  kafka-init:
+    build:
+      context: .
+      dockerfile: docker/infra-tools.Dockerfile
+    profiles: [infra, streaming]
+    command: [/opt/clujair/infra/init_kafka.py]
+    environment: &kafka-environment
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+    depends_on:
+      kafka:
+        condition: service_healthy
+    restart: "no"
+    networks: [clujair]
+
+  redis:
+    image: ${REDIS_IMAGE:-redis:7.4.12-alpine}
+    profiles: [infra, streaming, apps]
+    command: redis-server --appendonly yes
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+    networks: [clujair]
+
+  spark-master:
+    image: ${SPARK_IMAGE:-apache/spark:3.5.10-java17-python3}
+    profiles: [batch, streaming]
+    command:
+      - /opt/spark/bin/spark-class
+      - org.apache.spark.deploy.master.Master
+      - --host
+      - spark-master
+      - --port
+      - "7077"
+      - --webui-port
+      - "8080"
+    environment:
+      SPARK_NO_DAEMONIZE: "true"
+    ports:
+      - "7077:7077"
+      - "8080:8080"
+    volumes:
+      - spark-checkpoints:/opt/spark/checkpoints
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - python3 -c "import socket; socket.create_connection(('spark-master', 7077), 2).close()"
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+    restart: unless-stopped
+    networks: [clujair]
+
+  spark-worker:
+    image: ${SPARK_IMAGE:-apache/spark:3.5.10-java17-python3}
+    profiles: [batch, streaming]
+    command:
+      - /opt/spark/bin/spark-class
+      - org.apache.spark.deploy.worker.Worker
+      - --webui-port
+      - "8081"
+      - spark://spark-master:7077
+    environment:
+      SPARK_NO_DAEMONIZE: "true"
+      SPARK_WORKER_CORES: 2
+      SPARK_WORKER_MEMORY: 2g
+    ports:
+      - "8081:8081"
+    depends_on:
+      spark-master:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - python3 -c "import socket; socket.create_connection(('localhost', 8081), 2).close()"
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+    restart: unless-stopped
+    networks: [clujair]
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/app.Dockerfile
+    profiles: [apps]
+    command: [uvicorn, clujair.api.app:app, --host, 0.0.0.0, --port, "8000"]
+    environment:
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_BUCKET: ${MINIO_BUCKET:-clujair-data}
+      REDIS_URL: redis://redis:6379/0
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/live', timeout=2)"
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+    restart: unless-stopped
+    networks: [clujair]
+
+  dashboard:
+    build:
+      context: .
+      dockerfile: docker/app.Dockerfile
+    profiles: [apps]
+    command:
+      - streamlit
+      - run
+      - /app/src/clujair/dashboard.py
+      - --server.address=0.0.0.0
+      - --server.port=8501
+      - --server.headless=true
+    environment:
+      CLUJAIR_API_URL: http://api:8000
+    ports:
+      - "8501:8501"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - python -c "import urllib.request; urllib.request.urlopen('http://localhost:8501/_stcore/health', timeout=2)"
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 15s
+    restart: unless-stopped
+    networks: [clujair]
+
+  infra-smoke:
+    build:
+      context: .
+      dockerfile: docker/infra-tools.Dockerfile
+    profiles: [smoke]
+    command: [/opt/clujair/infra/smoke_services.py]
+    environment:
+      <<: [*minio-environment, *kafka-environment]
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      minio:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: "no"
+    networks: [clujair]
+
+  spark-smoke:
+    image: ${SPARK_IMAGE:-apache/spark:3.5.10-java17-python3}
+    profiles: [smoke]
+    command:
+      - /opt/spark/bin/spark-submit
+      - --master
+      - spark://spark-master:7077
+      - /opt/clujair/infra/spark_smoke.py
+    volumes:
+      - ./scripts/infra:/opt/clujair/infra:ro
+    depends_on:
+      spark-master:
+        condition: service_healthy
+      spark-worker:
+        condition: service_healthy
+    restart: "no"
+    networks: [clujair]
+
+networks:
+  clujair:
+    name: clujair
+
+volumes:
+  kafka-data:
+  minio-data:
+  redis-data:
+  spark-checkpoints:

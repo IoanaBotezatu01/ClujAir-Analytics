@@ -1,0 +1,41 @@
+[
+  {
+    "sensorId": "sensor-a",
+    "position": "46.7376,23.4928",
+    "comments": "",
+    "type": "3",
+    "description": "Fixture sensor A",
+    "status": "ACTIVE"
+  },
+  {
+    "sensorId": "sensor-b",
+    "position": "46.752,23.576",
+    "comments": "Undocumented type fixture",
+    "type": "20005",
+    "description": "Fixture sensor B",
+    "status": "ACTIVE"
+  },
+  {
+    "sensorId": "sensor-c",
+    "position": "46.7782,23.5754",
+    "comments": "",
+    "type": "20004",
+    "description": "Fixture sensor C",
+    "status": "NOT_CLAIMED"
+  },
+  {
+    "sensorId": "sensor-invalid-position",
+    "position": "not-a-position",
+    "comments": "",
+    "type": "3",
+    "description": "Rejected fixture",
+    "status": "ACTIVE"
+  },
+  {
+    "position": "46.77,23.62",
+    "comments": "",
+    "type": "3",
+    "description": "Missing sensorId fixture",
+    "status": "ACTIVE"
+  }
+]

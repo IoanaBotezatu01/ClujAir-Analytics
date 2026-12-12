@@ -9,10 +9,13 @@ description = "Air-quality and weather analytics platform for Cluj-Napoca"
 readme = "README.md"
 requires-python = ">=3.11,<3.15"
 dependencies = [
+    "fastapi==0.168.0",
     "pydantic==2.12.5",
     "python-dotenv==1.0.1",
     "requests==2.32.4",
+    "streamlit==1.68.0",
     "tzdata==2025.3",
+    "uvicorn==0.56.0",
 ]
 
 [project.scripts]
@@ -45,5 +48,6 @@ strict = true
 warn_unused_configs = true
 
 [[tool.mypy.overrides]]
-module = ["dotenv", "requests.*"]
+module = ["dotenv", "requests.*", "streamlit", "streamlit.*"]
 ignore_missing_imports = true
+follow_imports = "skip"
