@@ -9,9 +9,14 @@ description = "Air-quality and weather analytics platform for Cluj-Napoca"
 readme = "README.md"
 requires-python = ">=3.11,<3.15"
 dependencies = [
+    "pydantic==2.12.5",
     "python-dotenv==1.0.1",
     "requests==2.32.4",
+    "tzdata==2025.3",
 ]
+
+[project.scripts]
+clujair = "clujair.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
