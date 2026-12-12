@@ -239,3 +239,4 @@ data/*
 
 # Python virtual environment
 .venv/
+.tmp/
