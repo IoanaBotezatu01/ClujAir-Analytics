@@ -36,9 +36,19 @@ Probes are explicit network operations and save full responses under the ignored
 python scripts/probes/pulse_sensors.py
 python scripts/probes/pulse_recent.py
 python scripts/probes/open_meteo.py --start-date 2026-11-14 --end-date 2026-11-15
-python scripts/probes/inspect_pulse_data.py
-python scripts/probes/pulse_quality.py
 ```
 
 Pulse.eco probes read credentials and URLs from the root `.env`. Open-Meteo does not require
 credentials.
+
+## Data quality report
+
+Validate the cached probe output offline and print a deterministic JSON report (counts, time
+range, metrics, duplicates, rejected records). Without arguments it reads the files under `data/`:
+
+```powershell
+python -m clujair quality
+python -m clujair quality --sensors tests/fixtures/pulse_sensors.json `
+  --measurements tests/fixtures/pulse_measurements.json `
+  --weather tests/fixtures/open_meteo.json --output report.json
+```

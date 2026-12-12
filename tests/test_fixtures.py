@@ -11,7 +11,7 @@ def test_pulse_fixtures_include_extensible_values() -> None:
     )
 
     assert {sensor["type"] for sensor in sensors} >= {"3", "20005"}
-    assert {measurement["type"] for measurement in measurements} >= {
+    assert {measurement.get("type") for measurement in measurements} >= {
         "pm25",
         "pressure",
         "noise_dba",
