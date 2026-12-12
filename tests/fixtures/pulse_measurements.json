@@ -1,0 +1,106 @@
+[
+  {
+    "sensorId": "sensor-a",
+    "stamp": "2026-12-11T20:00:00+02:00",
+    "type": "pm25",
+    "position": "46.7376,23.4928",
+    "value": "10"
+  },
+  {
+    "sensorId": "sensor-a",
+    "stamp": "2026-12-11T20:00:00+02:00",
+    "type": "pm25",
+    "position": "46.7376,23.4928",
+    "value": "10"
+  },
+  {
+    "sensorId": "sensor-a",
+    "stamp": "2026-12-11T21:00:00+02:00",
+    "type": "pressure",
+    "position": "46.7376,23.4928",
+    "value": "1009.2"
+  },
+  {
+    "sensorId": "sensor-b",
+    "stamp": "2026-12-11T22:00:00+02:00",
+    "type": "noise_dba",
+    "position": "46.752,23.576",
+    "value": "43.1"
+  },
+  {
+    "sensorId": "sensor-b",
+    "stamp": "2026-12-11T23:00:00+02:00",
+    "type": "humidity",
+    "position": "46.752,23.576",
+    "value": "120"
+  },
+  {
+    "sensorId": "sensor-c",
+    "stamp": "2026-12-12T00:00:00+02:00",
+    "type": "co2",
+    "position": "46.7782,23.5754",
+    "value": "500"
+  },
+  {
+    "sensorId": "sensor-ghost",
+    "stamp": "2026-12-12T01:00:00+02:00",
+    "type": "pm10",
+    "position": "46.77,23.62",
+    "value": "20"
+  },
+  {
+    "sensorId": "sensor-a",
+    "stamp": "2026-12-12T02:00:00+02:00",
+    "type": "temperature",
+    "position": "46.7376,23.4928",
+    "value": "5"
+  },
+  {
+    "sensorId": "sensor-a",
+    "stamp": "2026-12-12T03:00:00+02:00",
+    "type": "pm10",
+    "position": "46.7376,23.4928",
+    "value": "10"
+  },
+  {
+    "sensorId": "sensor-a",
+    "stamp": "2026-12-12T03:00:00+02:00",
+    "type": "pm10",
+    "position": "46.7376,23.4928",
+    "value": "11"
+  },
+  {
+    "sensorId": "sensor-a",
+    "stamp": "2026-12-12T04:00:00+02:00",
+    "type": "pm25",
+    "position": "invalid",
+    "value": "12"
+  },
+  {
+    "sensorId": "sensor-a",
+    "stamp": "2026-12-12T05:00:00",
+    "type": "pm25",
+    "position": "46.7376,23.4928",
+    "value": "12"
+  },
+  {
+    "sensorId": "sensor-a",
+    "stamp": "not-a-timestamp",
+    "type": "pm25",
+    "position": "46.7376,23.4928",
+    "value": "12"
+  },
+  {
+    "sensorId": "sensor-a",
+    "stamp": "2026-12-12T06:00:00+02:00",
+    "type": "pm25",
+    "position": "46.7376,23.4928",
+    "value": "not-a-number"
+  },
+  {
+    "sensorId": "sensor-a",
+    "stamp": "2026-12-12T07:00:00+02:00",
+    "position": "46.7376,23.4928",
+    "value": "12"
+  }
+]

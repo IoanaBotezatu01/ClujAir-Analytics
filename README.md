@@ -1,9 +1,10 @@
 # ClujAir Analytics
 
 Course MVP for combining Pulse.eco air-quality observations with Open-Meteo weather context.
-See [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) for the complete architecture and delivery plan.
+See [IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) for the complete architecture and
+delivery plan.
 
-## Step 1: local setup
+## Local setup
 
 The application targets Python 3.11 in containers. For local probes and tests, Python 3.11–3.14
 is supported.
@@ -52,3 +53,50 @@ python -m clujair quality --sensors tests/fixtures/pulse_sensors.json `
   --measurements tests/fixtures/pulse_measurements.json `
   --weather tests/fixtures/open_meteo.json --output report.json
 ```
+
+## Docker infrastructure
+
+Start Docker Desktop in Linux-container mode, then bootstrap MinIO, Kafka, Redis, and the Spark
+standalone cluster:
+
+```powershell
+.\scripts\infra\bootstrap.ps1
+.\scripts\infra\health.ps1
+```
+
+Run the complete infrastructure smoke test. It performs real MinIO, Kafka, and Redis round trips
+and submits a distributed calculation to Spark:
+
+```powershell
+.\scripts\infra\smoke.ps1
+```
+
+The services and local URLs are:
+
+- MinIO API: `http://localhost:9000`
+- MinIO console: `http://localhost:9001`
+- Kafka: `localhost:9092`
+- Redis: `localhost:6379`
+- Spark master UI: `http://localhost:8080`
+- Spark worker UI: `http://localhost:8081`
+
+FastAPI and Streamlit have health-only foundations at this stage. Start them separately with:
+
+```powershell
+docker compose --profile apps up -d --wait
+```
+
+Then use `http://localhost:8000/docs` and `http://localhost:8501`. Stop containers without
+deleting persisted volumes with `docker compose --profile "*" down`.
+
+Compose profiles:
+
+- `infra`: MinIO, Kafka, Redis, and initialization jobs.
+- `batch`: MinIO and Spark master/worker.
+- `streaming`: MinIO, Kafka, Redis, and Spark.
+- `apps`: MinIO, Redis, FastAPI, and Streamlit.
+- `smoke`: short-lived infrastructure validation jobs.
+
+MinIO is built locally from the pinned upstream source tag because its previously public official
+container registry is no longer available. Override any image pin through `.env`; no Compose edit
+is required.
