@@ -7,7 +7,7 @@ from datetime import UTC, date, datetime
 
 from clujair.ingestion.bronze import BronzeStore
 
-PULSE_MEASUREMENTS_MANIFEST_KEY = "bronze/_manifests/pulse_measurements.json"
+BACKFILL_MANIFEST_KEY = "bronze/_manifests/backfill.json"
 MANIFEST_VERSION = 1
 
 
@@ -34,7 +34,7 @@ class Manifest:
         self._chunks = chunks
 
     @classmethod
-    def load(cls, store: BronzeStore, key: str = PULSE_MEASUREMENTS_MANIFEST_KEY) -> Manifest:
+    def load(cls, store: BronzeStore, key: str = BACKFILL_MANIFEST_KEY) -> Manifest:
         if not store.exists(key):
             return cls(store, key, {})
         raw = store.get_json(key)
@@ -60,7 +60,7 @@ class Manifest:
     ) -> None:
         self._chunks[chunk] = ChunkRecord(
             status="ok",
-            fetched_at=_iso(fetched_at),
+            fetched_at=iso_utc(fetched_at),
             attempts=attempts,
             key=key,
             row_count=row_count,
@@ -71,7 +71,7 @@ class Manifest:
         self, chunk: str, *, error: str, fetched_at: datetime, attempts: int
     ) -> None:
         self._chunks[chunk] = ChunkRecord(
-            status="failed", fetched_at=_iso(fetched_at), attempts=attempts, error=error
+            status="failed", fetched_at=iso_utc(fetched_at), attempts=attempts, error=error
         )
         self._save()
 
@@ -87,5 +87,5 @@ class Manifest:
         self._store.put_json(self._key, payload, overwrite=True)
 
 
-def _iso(value: datetime) -> str:
+def iso_utc(value: datetime) -> str:
     return value.astimezone(UTC).isoformat().replace("+00:00", "Z")

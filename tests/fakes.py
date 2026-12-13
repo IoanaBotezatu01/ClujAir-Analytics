@@ -3,9 +3,17 @@
 import io
 from typing import Any
 
+import requests
 from botocore.exceptions import ClientError
 
 from clujair.ingestion.bronze import BronzeStore
+
+
+def http_error(status: int, headers: dict[str, str] | None = None) -> requests.HTTPError:
+    response = requests.Response()
+    response.status_code = status
+    response.headers.update(headers or {})
+    return requests.HTTPError(f"HTTP {status}", response=response)
 
 
 def client_error(code: str, operation: str) -> ClientError:

@@ -2,15 +2,9 @@ from typing import Any
 
 import pytest
 import requests
+from fakes import http_error
 
 from clujair.ingestion.resilience import Pacer, RetriesExhausted, call_with_retries
-
-
-def http_error(status: int, headers: dict[str, str] | None = None) -> requests.HTTPError:
-    response = requests.Response()
-    response.status_code = status
-    response.headers.update(headers or {})
-    return requests.HTTPError(f"HTTP {status}", response=response)
 
 
 class Flaky:

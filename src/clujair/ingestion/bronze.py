@@ -29,6 +29,10 @@ def pulse_sensors_key(day: date) -> str:
     return f"bronze/pulse/sensors/ingestion_date={day.isoformat()}/sensors.json"
 
 
+def open_meteo_key(day: date) -> str:
+    return f"bronze/open_meteo/observed_date={day.isoformat()}/weather.json"
+
+
 class BronzeStore:
     """Write-once JSON objects in a single bucket."""
 
