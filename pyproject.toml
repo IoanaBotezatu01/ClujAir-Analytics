@@ -9,6 +9,7 @@ description = "Air-quality and weather analytics platform for Cluj-Napoca"
 readme = "README.md"
 requires-python = ">=3.11,<3.15"
 dependencies = [
+    "boto3==1.35.99",
     "fastapi==0.168.0",
     "pydantic==2.12.5",
     "python-dotenv==1.0.1",
@@ -48,6 +49,6 @@ strict = true
 warn_unused_configs = true
 
 [[tool.mypy.overrides]]
-module = ["dotenv", "requests.*", "streamlit", "streamlit.*"]
+module = ["boto3", "botocore", "botocore.*", "dotenv", "requests.*", "streamlit", "streamlit.*"]
 ignore_missing_imports = true
 follow_imports = "skip"

@@ -32,3 +32,26 @@ def test_missing_pulse_credentials_fail_when_requested(
 
     with pytest.raises(ConfigurationError, match="Missing Pulse.eco credentials"):
         settings.pulse_credentials()
+
+
+def test_minio_settings_default_to_the_local_host_endpoint(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for name in ("MINIO_HOST_ENDPOINT", "MINIO_ROOT_USER", "MINIO_ROOT_PASSWORD", "MINIO_BUCKET"):
+        monkeypatch.delenv(name, raising=False)
+
+    settings = load_settings(env_file=tmp_path / "missing.env", project_root=tmp_path)
+
+    assert settings.minio_endpoint == "http://localhost:9000"
+    assert settings.minio_bucket == "clujair-data"
+    assert "clujair-local-secret" not in repr(settings)
+
+
+def test_minio_host_endpoint_is_read_from_the_environment(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("MINIO_HOST_ENDPOINT", "http://example.test:9000/")
+
+    settings = load_settings(env_file=tmp_path / "missing.env", project_root=tmp_path)
+
+    assert settings.minio_endpoint == "http://example.test:9000"
