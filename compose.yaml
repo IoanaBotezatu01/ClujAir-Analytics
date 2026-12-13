@@ -112,7 +112,10 @@ services:
     networks: [clujair]
 
   spark-master:
-    image: ${SPARK_IMAGE:-apache/spark:3.5.10-java17-python3}
+    image: clujair-spark:3.5.10
+    build:
+      context: .
+      dockerfile: docker/spark.Dockerfile
     profiles: [batch, streaming]
     command:
       - /opt/spark/bin/spark-class
@@ -129,6 +132,7 @@ services:
       - "7077:7077"
       - "8080:8080"
     volumes:
+      - silver-staging:/opt/clujair/staging
       - spark-checkpoints:/opt/spark/checkpoints
     healthcheck:
       test:
@@ -142,7 +146,10 @@ services:
     networks: [clujair]
 
   spark-worker:
-    image: ${SPARK_IMAGE:-apache/spark:3.5.10-java17-python3}
+    image: clujair-spark:3.5.10
+    build:
+      context: .
+      dockerfile: docker/spark.Dockerfile
     profiles: [batch, streaming]
     command:
       - /opt/spark/bin/spark-class
@@ -154,6 +161,8 @@ services:
       SPARK_NO_DAEMONIZE: "true"
       SPARK_WORKER_CORES: 2
       SPARK_WORKER_MEMORY: 2g
+    volumes:
+      - silver-staging:/opt/clujair/staging
     ports:
       - "8081:8081"
     depends_on:
@@ -260,11 +269,36 @@ services:
     restart: "no"
     networks: [clujair]
 
+  spark-silver:
+    image: clujair-spark:3.5.10
+    build:
+      context: .
+      dockerfile: docker/spark.Dockerfile
+    profiles: [batch]
+    entrypoint: [/opt/spark/bin/spark-submit, --master, "spark://spark-master:7077", /opt/clujair/batch/silver.py]
+    environment:
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-clujair}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-clujair-local-secret}
+      MINIO_BUCKET: ${MINIO_BUCKET:-clujair-data}
+    volumes:
+      - silver-staging:/opt/clujair/staging
+      - ./scripts/batch:/opt/clujair/batch:ro
+    depends_on:
+      minio:
+        condition: service_healthy
+      spark-master:
+        condition: service_healthy
+      spark-worker:
+        condition: service_healthy
+    networks: [clujair]
+
 networks:
   clujair:
     name: clujair
 
 volumes:
+  silver-staging:
   kafka-data:
   minio-data:
   redis-data:

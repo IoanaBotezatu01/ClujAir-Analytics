@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import subprocess
 import sys
 from collections.abc import Sequence
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -19,6 +20,7 @@ from clujair.ingestion.backfill import run_backfill, summarize
 from clujair.ingestion.bronze import BronzeStore
 from clujair.ingestion.manifest import Manifest
 from clujair.ingestion.resilience import Pacer
+from clujair.ingestion.windows import last_complete_days
 from clujair.quality import build_quality_report
 
 
@@ -62,6 +64,15 @@ def _build_parser() -> argparse.ArgumentParser:
         default=1.0,
         help="Minimum seconds between API requests (1.0).",
     )
+    silver = commands.add_parser(
+        "silver", help="Transform existing Bronze into Silver using Docker Spark."
+    )
+    silver.add_argument(
+        "--days", type=_positive_int, help="Process the last N complete UTC days (default: 30)."
+    )
+    silver.add_argument("--start-date", type=date.fromisoformat)
+    silver.add_argument("--end-date", type=date.fromisoformat)
+    silver.add_argument("--gap-minutes", type=_positive_int, default=60)
     return parser
 
 
@@ -146,12 +157,56 @@ def _run_backfill(args: argparse.Namespace) -> int:
     return 1 if failures else 0
 
 
+def _run_silver(args: argparse.Namespace) -> int:
+    explicit = args.start_date is not None or args.end_date is not None
+    if explicit and (args.start_date is None or args.end_date is None or args.days is not None):
+        print("error: provide both dates, or --days, but not both.", file=sys.stderr)
+        return 2
+    if explicit:
+        start, end = args.start_date, args.end_date
+    else:
+        start, end = last_complete_days(args.days or 30, today=datetime.now(UTC).date())
+    if end < start:
+        print("error: end-date must be on or after start-date.", file=sys.stderr)
+        return 2
+    root = load_settings().project_root
+    print(f"Processing existing Bronze for {start} through {end} (UTC).", flush=True)
+    commands = [
+        ["build", "spark-master", "spark-worker", "spark-silver"],
+        ["up", "-d", "--wait", "minio", "spark-master", "spark-worker"],
+        [
+            "run",
+            "--rm",
+            "spark-silver",
+            "--start-date",
+            str(start),
+            "--end-date",
+            str(end),
+            "--gap-minutes",
+            str(args.gap_minutes),
+        ],
+    ]
+    try:
+        for command in commands:
+            result = subprocess.run(
+                ["docker", "compose", "--profile", "batch", *command], cwd=root, check=False
+            )
+            if result.returncode:
+                return result.returncode
+    except OSError as error:
+        print(f"error: cannot launch Docker Compose: {error}", file=sys.stderr)
+        return 2
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = _build_parser().parse_args(argv)
     if args.command == "quality":
         return _run_quality(args)
     if args.command == "backfill":
         return _run_backfill(args)
+    if args.command == "silver":
+        return _run_silver(args)
     return 2
 
 

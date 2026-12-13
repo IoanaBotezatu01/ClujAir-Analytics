@@ -173,3 +173,17 @@ list, so the list is fixed in `src/clujair/ingestion/sources.py`.
 Inspect the result in the MinIO console (`http://localhost:9001`, bucket `clujair-data`, folder
 `bronze`). Reset by deleting the objects or running `docker compose down -v`, which also removes
 the persisted volumes.
+
+## Silver transformation
+
+After the Bronze backfill, run the Spark transformation to publish normalized Parquet,
+quarantine records, and daily quality reports to MinIO:
+
+```powershell
+.\.venv\Scripts\python.exe -m clujair silver --days 30
+```
+
+This processes the last 30 complete UTC days from existing Bronze objects using Docker Spark.
+For a fixed range, replace `--days 30` with `--start-date YYYY-MM-DD --end-date YYYY-MM-DD`.
+Both dates are inclusive UTC dates and must refer to the desired Bronze data range.
+See [SILVER.md](docs/SILVER.md) for processing details, output structure, and publication behavior.
