@@ -1,3 +1,4 @@
+from datetime import UTC, datetime, timedelta
 from unittest.mock import Mock
 
 import pytest
@@ -54,3 +55,66 @@ def test_empty_credentials_are_rejected() -> None:
             username="",
             password="",
         )
+
+
+def make_client(payload: object) -> tuple[PulseEcoClient, Mock]:
+    session, _ = make_session(payload)
+    client = PulseEcoClient(
+        base_url="https://example.test/rest",
+        username="user",
+        password="secret",
+        session=session,
+    )
+    return client, session
+
+
+DAY_START = datetime(2026, 12, 12, tzinfo=UTC)
+DAY_END = datetime(2026, 12, 13, tzinfo=UTC)
+
+
+def test_get_raw_measurements_sends_metric_and_window() -> None:
+    rows = [{"sensorId": "s1", "type": "pm10", "value": "3"}]
+    client, session = make_client(rows)
+
+    result = client.get_raw_measurements(metric="pm10", start=DAY_START, end=DAY_END)
+
+    assert result == rows
+    call = session.get.call_args
+    assert call.args == ("https://example.test/rest/dataRaw",)
+    assert call.kwargs["params"] == {
+        "type": "pm10",
+        "from": "2026-12-12T00:00:00+00:00",
+        "to": "2026-12-13T00:00:00+00:00",
+    }
+
+
+def test_get_raw_measurements_returns_empty_list_for_empty_response() -> None:
+    client, _ = make_client([])
+
+    assert client.get_raw_measurements(metric="co2", start=DAY_START, end=DAY_END) == []
+
+
+@pytest.mark.parametrize(
+    ("metric", "start", "end", "message"),
+    [
+        ("", DAY_START, DAY_END, "metric"),
+        ("pm10", datetime(2026, 12, 12), DAY_END, "timezone-aware"),
+        ("pm10", DAY_START, DAY_START, "after start"),
+        ("pm10", DAY_START, DAY_START + timedelta(days=8), "one week"),
+    ],
+)
+def test_get_raw_measurements_validates_arguments(
+    metric: str, start: datetime, end: datetime, message: str
+) -> None:
+    client, session = make_client([])
+
+    with pytest.raises(ValueError, match=message):
+        client.get_raw_measurements(metric=metric, start=start, end=end)
+    session.get.assert_not_called()
+
+
+def test_get_raw_measurements_rejects_non_array_response() -> None:
+    client, _ = make_client({"unexpected": "object"})
+
+    with pytest.raises(TypeError, match="JSON array"):
+        client.get_raw_measurements(metric="pm10", start=DAY_START, end=DAY_END)

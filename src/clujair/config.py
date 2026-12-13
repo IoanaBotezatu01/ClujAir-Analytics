@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -11,6 +11,8 @@ from dotenv import load_dotenv
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_PULSE_ECO_BASE_URL = "https://cluj-napoca.pulse.eco/rest"
 DEFAULT_OPEN_METEO_BASE_URL = "https://archive-api.open-meteo.com/v1/archive"
+# MINIO_ENDPOINT in .env is the Docker-internal address; host-side code uses this one.
+DEFAULT_MINIO_HOST_ENDPOINT = "http://localhost:9000"
 
 
 class ConfigurationError(ValueError):
@@ -27,6 +29,10 @@ class Settings:
     open_meteo_base_url: str
     pulse_eco_username: str | None
     pulse_eco_password: str | None
+    minio_endpoint: str
+    minio_user: str
+    minio_password: str = field(repr=False)
+    minio_bucket: str
 
     def pulse_credentials(self) -> tuple[str, str]:
         """Return Pulse.eco credentials or fail with an actionable message."""
@@ -58,4 +64,8 @@ def load_settings(
         ).rstrip("/"),
         pulse_eco_username=os.getenv("PULSE_ECO_USERNAME"),
         pulse_eco_password=os.getenv("PULSE_ECO_PASSWORD"),
+        minio_endpoint=os.getenv("MINIO_HOST_ENDPOINT", DEFAULT_MINIO_HOST_ENDPOINT).rstrip("/"),
+        minio_user=os.getenv("MINIO_ROOT_USER", "clujair"),
+        minio_password=os.getenv("MINIO_ROOT_PASSWORD", "clujair-local-secret"),
+        minio_bucket=os.getenv("MINIO_BUCKET", "clujair-data"),
     )

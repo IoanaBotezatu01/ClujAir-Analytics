@@ -19,6 +19,16 @@ Copy-Item .env.example .env  # skip this if .env already exists
 
 Add the Pulse.eco username and password to the project-root `.env`. Never commit `.env`.
 
+The package lives under `src/`. For the `python -m clujair ...` commands below, run them from the
+repository root with `src` on the import path:
+
+```powershell
+$env:PYTHONPATH = "src"
+```
+
+Python on the host reaches MinIO through `MINIO_HOST_ENDPOINT` (default `http://localhost:9000`).
+`MINIO_ENDPOINT` in `.env` is the Docker-internal address and is only used by containers.
+
 ## Checks
 
 The default test suite is offline and does not call external APIs:
@@ -29,6 +39,9 @@ python -m ruff check .
 python -m mypy
 ```
 
+`tests/test_bronze_integration.py` talks to the local MinIO container. It skips itself when MinIO is
+not running and removes the objects it creates.
+
 ## API probes
 
 Probes are explicit network operations and save full responses under the ignored `data/` directory:
@@ -37,7 +50,13 @@ Probes are explicit network operations and save full responses under the ignored
 python scripts/probes/pulse_sensors.py
 python scripts/probes/pulse_recent.py
 python scripts/probes/open_meteo.py --start-date 2026-11-14 --end-date 2026-11-15
+python scripts/probes/pulse_dataraw.py
+python scripts/probes/bronze_demo.py
 ```
+
+`pulse_dataraw.py` asks `/dataRaw` for yesterday, once per metric, and saves each response to
+`data/probes/`. `bronze_demo.py` stores one of those files in MinIO under `bronze/_demo/` to show the
+write-once behaviour; delete that folder from the console whenever you like.
 
 Pulse.eco probes read credentials and URLs from the root `.env`. Open-Meteo does not require
 credentials.
@@ -100,3 +119,57 @@ Compose profiles:
 MinIO is built locally from the pinned upstream source tag because its previously public official
 container registry is no longer available. Override any image pin through `.env`; no Compose edit
 is required.
+
+## Historical backfill (Bronze layer)
+
+The backfill copies complete UTC days of source data into MinIO, unchanged. Later steps (Spark,
+the API, the dashboard) read this copy and never call the live APIs.
+
+Start the infrastructure first (`.\scripts\infra\bootstrap.ps1`), then run:
+
+```powershell
+python -m clujair backfill --days 1    # quick check
+python -m clujair backfill --days 30   # the full history
+```
+
+Options:
+
+- `--days N`: how many complete UTC days before today to fetch (default 30). Today is never
+  fetched because it is incomplete.
+- `--pace SECONDS`: minimum gap between API requests (default 1.0).
+- `--force`: refetch finished chunks and overwrite their Bronze objects.
+
+A full 30-day run makes about 220 requests and takes several minutes.
+
+### What is fetched
+
+One *chunk* is one UTC day of one source:
+
+| Chunk | Source | Bronze key |
+|---|---|---|
+| Sensor catalogue (one per run day) | Pulse.eco `/sensor` | `bronze/pulse/sensors/ingestion_date=YYYY-MM-DD/sensors.json` |
+| Weather, 24 hourly rows | Open-Meteo archive, UTC, one fixed Cluj point | `bronze/open_meteo/observed_date=YYYY-MM-DD/weather.json` |
+| One metric | Pulse.eco `/dataRaw`, one day, all sensors | `bronze/pulse/measurements/observed_date=YYYY-MM-DD/metric=<metric>.json` |
+
+The metrics are `pm10`, `pm25`, `temperature`, `humidity`, `noise`, `pressure` and `noise_dba`.
+`/dataRaw` accepts undocumented names such as `pressure` and answers an unknown name with an empty
+list, so the list is fixed in `src/clujair/ingestion/sources.py`.
+
+### Guarantees
+
+- **Raw and write-once.** Objects hold the API response as received. An existing object is never
+  replaced unless `--force` is given, and the bucket has no versioning, so a forced overwrite
+  cannot be undone.
+- **Resumable.** `bronze/_manifests/backfill.json` records every chunk (status, row count, attempts,
+  time) and is saved after each one. A rerun skips finished chunks without calling the API, and a
+  chunk only counts as finished if its object still exists.
+- **Resilient.** Temporary failures (connection errors, timeouts, HTTP 429/5xx) are retried with
+  exponential backoff; other errors fail the chunk immediately.
+- **Failures are reported, not fatal.** The run continues, prints each failed chunk with its reason
+  and exits with code 1. Rerun the same command to retry only the failed chunks.
+- **No half-empty weather.** A weather day without exactly 24 hours of complete values is rejected
+  instead of being locked in.
+
+Inspect the result in the MinIO console (`http://localhost:9001`, bucket `clujair-data`, folder
+`bronze`). Reset by deleting the objects or running `docker compose down -v`, which also removes
+the persisted volumes.
