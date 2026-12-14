@@ -88,6 +88,7 @@ def silver_schemas() -> dict[str, Any]:
     from pyspark.sql.types import (
         ArrayType,
         DoubleType,
+        IntegerType,
         LongType,
         StringType,
         StructField,
@@ -96,7 +97,13 @@ def silver_schemas() -> dict[str, Any]:
     )
 
     def fields(spec: str) -> list[StructField]:
-        kinds = {"s": StringType(), "d": DoubleType(), "t": TimestampType(), "l": LongType()}
+        kinds = {
+            "s": StringType(),
+            "d": DoubleType(),
+            "t": TimestampType(),
+            "l": LongType(),
+            "i": IntegerType(),
+        }
         result = []
         for token in spec.split():
             name, kind = token.split(":")
@@ -133,7 +140,7 @@ def silver_schemas() -> dict[str, Any]:
                 "exact_duplicates_removed:l conflicting_duplicates_removed:l silver_rows:l "
                 "active_sensors:l covered_hours:l first_observation:t last_observation:t "
                 "maximum_gap_minutes:d gaps_above_threshold:l hourly_coverage_pct:d "
-                "gap_threshold_minutes:l observed_date:s"
+                "gap_threshold_minutes:i observed_date:s"
             )
         ),
     }
@@ -182,9 +189,7 @@ def build_gold(silver: dict[str, Any]) -> dict[str, Any]:
     sensor_hourly = stats("date", "hour_utc", "sensor_id", "metric").drop("hours_covered")
     sensor_daily = stats("date", "sensor_id", "metric")
 
-    known = measurements.groupBy("metric").agg(
-        f.countDistinct("sensor_id").alias("sensors_known")
-    )
+    known = measurements.groupBy("metric").agg(f.countDistinct("sensor_id").alias("sensors_known"))
 
     def city(sensor_level: Any, keys: list[str]) -> Any:
         hours = (
@@ -360,11 +365,15 @@ def summarize(datasets: dict[str, Any], silver: dict[str, Any]) -> dict[str, Any
             "sensor_count": row["sensor_count"],
             "days_with_data": row["days_with_data"],
         }
-    weather = silver["weather"].agg(
-        f.min("observed_at_utc").alias("first"),
-        f.max("observed_at_utc").alias("last"),
-        f.count("*").alias("rows"),
-    ).first()
+    weather = (
+        silver["weather"]
+        .agg(
+            f.min("observed_at_utc").alias("first"),
+            f.max("observed_at_utc").alias("last"),
+            f.count("*").alias("rows"),
+        )
+        .first()
+    )
     last_values = [item["last_observation"] for item in metrics.values()]
     return {
         "as_of": max(last_values) if last_values else None,
@@ -448,7 +457,9 @@ def main() -> None:
             }
             body = json.dumps(manifest, indent=2).encode()
             client.put_object(
-                Bucket=bucket, Key=prefix + "manifest.json", Body=body,
+                Bucket=bucket,
+                Key=prefix + "manifest.json",
+                Body=body,
                 ContentType="application/json",
             )
             client.put_object(
