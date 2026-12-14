@@ -73,6 +73,13 @@ def _build_parser() -> argparse.ArgumentParser:
     silver.add_argument("--start-date", type=date.fromisoformat)
     silver.add_argument("--end-date", type=date.fromisoformat)
     silver.add_argument("--gap-minutes", type=_positive_int, default=60)
+    commands.add_parser(
+        "gold", help="Build Gold analytics from the published Silver run using Docker Spark."
+    )
+    commands.add_parser(
+        "validate-gold",
+        help="Read the published Gold run and print counts, trends, weather joins and quality.",
+    )
     return parser
 
 
@@ -199,6 +206,40 @@ def _run_silver(args: argparse.Namespace) -> int:
     return 0
 
 
+def _run_gold(_: argparse.Namespace) -> int:
+    root = load_settings().project_root
+    print("Building Gold from the Silver run named in silver/latest.json.", flush=True)
+    commands = [
+        ["build", "spark-master", "spark-worker", "spark-gold"],
+        ["up", "-d", "--wait", "minio", "spark-master", "spark-worker"],
+        ["run", "--rm", "spark-gold"],
+    ]
+    try:
+        for command in commands:
+            result = subprocess.run(
+                ["docker", "compose", "--profile", "batch", *command], cwd=root, check=False
+            )
+            if result.returncode:
+                return result.returncode
+    except OSError as error:
+        print(f"error: cannot launch Docker Compose: {error}", file=sys.stderr)
+        return 2
+    return 0
+
+
+def _run_validate_gold(_: argparse.Namespace) -> int:
+    from clujair.api.gold_store import GoldStore, GoldUnavailableError
+    from clujair.processing.gold_validation import validate_gold
+
+    store = GoldStore.from_settings(load_settings())
+    try:
+        problems = validate_gold(store)
+    except GoldUnavailableError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 2
+    return 1 if problems else 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = _build_parser().parse_args(argv)
     if args.command == "quality":
@@ -207,6 +248,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _run_backfill(args)
     if args.command == "silver":
         return _run_silver(args)
+    if args.command == "gold":
+        return _run_gold(args)
+    if args.command == "validate-gold":
+        return _run_validate_gold(args)
     return 2
 
 

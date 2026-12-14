@@ -187,10 +187,17 @@ services:
     command: [uvicorn, clujair.api.app:app, --host, 0.0.0.0, --port, "8000"]
     environment:
       MINIO_ENDPOINT: http://minio:9000
+      # The API reads Gold through the settings loader, which uses MINIO_HOST_ENDPOINT.
+      MINIO_HOST_ENDPOINT: http://minio:9000
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-clujair}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-clujair-local-secret}
       MINIO_BUCKET: ${MINIO_BUCKET:-clujair-data}
       REDIS_URL: redis://redis:6379/0
     ports:
       - "8000:8000"
+    depends_on:
+      minio:
+        condition: service_healthy
     healthcheck:
       test:
         - CMD-SHELL
@@ -276,6 +283,30 @@ services:
       dockerfile: docker/spark.Dockerfile
     profiles: [batch]
     entrypoint: [/opt/spark/bin/spark-submit, --master, "spark://spark-master:7077", /opt/clujair/batch/silver.py]
+    environment:
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-clujair}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-clujair-local-secret}
+      MINIO_BUCKET: ${MINIO_BUCKET:-clujair-data}
+    volumes:
+      - silver-staging:/opt/clujair/staging
+      - ./scripts/batch:/opt/clujair/batch:ro
+    depends_on:
+      minio:
+        condition: service_healthy
+      spark-master:
+        condition: service_healthy
+      spark-worker:
+        condition: service_healthy
+    networks: [clujair]
+
+  spark-gold:
+    image: clujair-spark:3.5.10
+    build:
+      context: .
+      dockerfile: docker/spark.Dockerfile
+    profiles: [batch]
+    entrypoint: [/opt/spark/bin/spark-submit, --master, "spark://spark-master:7077", /opt/clujair/batch/gold.py]
     environment:
       MINIO_ENDPOINT: http://minio:9000
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-clujair}

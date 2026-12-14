@@ -49,6 +49,10 @@ strict = true
 warn_unused_configs = true
 
 [[tool.mypy.overrides]]
-module = ["boto3", "botocore", "botocore.*", "dotenv", "requests.*", "streamlit", "streamlit.*"]
+module = [
+    "altair", "boto3", "botocore", "botocore.*", "dotenv", "numpy", "numpy.*", "pandas",
+    "pandas.*", "pyarrow", "pyarrow.*", "pyspark", "pyspark.*", "requests.*", "streamlit",
+    "streamlit.*",
+]
 ignore_missing_imports = true
 follow_imports = "skip"

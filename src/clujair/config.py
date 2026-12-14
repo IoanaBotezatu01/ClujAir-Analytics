@@ -33,6 +33,8 @@ class Settings:
     minio_user: str
     minio_password: str = field(repr=False)
     minio_bucket: str
+    # Optional local Gold tree (``<dir>/gold/latest.json``) used instead of MinIO.
+    gold_dir: Path | None = None
 
     def pulse_credentials(self) -> tuple[str, str]:
         """Return Pulse.eco credentials or fail with an actionable message."""
@@ -52,6 +54,7 @@ def load_settings(
     """Load settings, using the project-root ``.env`` file by default."""
     root = project_root.resolve()
     load_dotenv(dotenv_path=env_file or root / ".env", override=False)
+    gold_dir = os.getenv("CLUJAIR_GOLD_DIR")
 
     return Settings(
         project_root=root,
@@ -68,4 +71,5 @@ def load_settings(
         minio_user=os.getenv("MINIO_ROOT_USER", "clujair"),
         minio_password=os.getenv("MINIO_ROOT_PASSWORD", "clujair-local-secret"),
         minio_bucket=os.getenv("MINIO_BUCKET", "clujair-data"),
+        gold_dir=Path(gold_dir).resolve() if gold_dir else None,
     )
